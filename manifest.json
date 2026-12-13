@@ -1,0 +1,13 @@
+{
+  "name": "HGhub 插件集",
+  "description": "HPP 文件源合集。相对路径以本列表 URL 为基准。",
+  "plugins": [
+    {
+      "id": "baoliao.source",
+      "name": "51爆料",
+      "version": "1.0.0",
+      "description": "51爆料：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析，分类与封面从首页动态读取",
+      "url": "./plugins/baoliao.source.js"
+    }
+  ]
+}

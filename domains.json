@@ -1,0 +1,17 @@
+{
+  "juzong.source": {
+    "endpoints": [
+      { "id": "main", "label": "主站", "url": "https://juzong01.me" },
+      { "id": "bak1", "label": "备用", "url": "https://juzong02.me" }
+    ]
+  },
+  "baoliao.source": {
+    "endpoints": [
+      { "id": "main", "label": "线路一", "url": "https://line1.dmewywfwr.cc" },
+      { "id": "bak1", "label": "线路二", "url": "https://line2.dmewywfwr.cc" },
+      { "id": "bak2", "label": "线路三", "url": "https://line3.dmewywfwr.cc" },
+      { "id": "bak3", "label": "线路四", "url": "https://d36tmvlqa1tkhg.cloudfront.net" },
+      { "id": "bak4", "label": "官网", "url": "https://www.51baoliao01.com" }
+    ]
+  }
+}
