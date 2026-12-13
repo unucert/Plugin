@@ -10,8 +10,8 @@ export const meta = {
     '51blk17.com', '51blk16.com', '51blk15.com',
     '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
     'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-    'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'line1.dmewywfwr.cc',
-    'line2.dmewywfwr.cc', 'line3.dmewywfwr.cc',
+    'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'adviser.dmewywfwr.cc',
+    'angle.dmewywfwr.cc', 'cash.dmewywfwr.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -23,9 +23,9 @@ const PUBLISHERS = ['https://51blk17.com', 'https://51blk16.com', 'https://51blk
 const DOMAIN_SEED = '';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://line1.dmewywfwr.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://line2.dmewywfwr.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://line3.dmewywfwr.cc' },
+  { id: 'main', label: '线路一', url: 'https://adviser.dmewywfwr.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://angle.dmewywfwr.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://cash.dmewywfwr.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
   { id: 'bak4', label: '官网', url: 'https://www.51baoliao01.com' },
 ];
@@ -34,8 +34,8 @@ const KNOWN_HOSTS = [
   '51blk17.com', '51blk16.com', '51blk15.com',
   '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
   'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-  'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'line1.dmewywfwr.cc',
-  'line2.dmewywfwr.cc', 'line3.dmewywfwr.cc',
+  'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'adviser.dmewywfwr.cc',
+  'angle.dmewywfwr.cc', 'cash.dmewywfwr.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
@@ -124,8 +124,9 @@ async function discoverOrigin(hg, ctx) {
       let html = norm(second.data);
       const b64 = html.match(/Base64\.decode\(['"]([^'"]+)['"]\)/);
       if (b64) html = hg.codec.utf8Decode(hg.codec.base64Decode(b64[1]));
+      // 线路名是页面现场随机抽的词（泛解析，任意子域等价），基域名变化时沿用固定词即可。
       const primary = html.match(/lineAry\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i);
-      if (primary && /^[a-z0-9.-]+$/i.test(primary[1])) return `https://line1.${primary[1]}`;
+      if (primary && /^[a-z0-9.-]+$/i.test(primary[1])) return `https://adviser.${primary[1]}`;
       const target = html.match(/line4Target\s*=\s*["']([^"']+)["']/i);
       if (target && /^[a-z0-9.-]+$/i.test(target[1])) return `https://${target[1]}`;
       const canon = html.match(/rel=["']canonical["']\s+href=["'](https?:\/\/[^"']+)["']/i);

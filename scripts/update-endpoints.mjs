@@ -15,6 +15,12 @@ const SOURCES = [
 ];
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
+// 页面里的线路一/二/三名是前端现场抽的：words.random() + '.dmewywfwr.cc'，
+// words 是页面自带的英文词表，random() 用 Math.random()，所以每次刷新都会换成别的词。
+// 该基域名是泛解析（adviser/angle/cash 与任意子域返回完全相同的页面），
+// 因此这里固定用实测到的三个词，只让基域名跟随发布页动态变化。
+const LINE_WORDS = ['adviser', 'angle', 'cash'];
+
 async function fetchText(url) {
   const res = await fetch(url, {
     headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml' },
@@ -53,7 +59,7 @@ async function resolvePublisher(publisher) {
   const primary = (html.match(/lineAry\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
   if (primary && /^[a-z0-9.-]+$/i.test(primary)) {
     bases.push(primary);
-    lines.push(`https://line1.${primary}`, `https://line2.${primary}`, `https://line3.${primary}`);
+    for (const word of LINE_WORDS) lines.push(`https://${word}.${primary}`);
   }
   const backup = (html.match(/backupLine\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
   if (backup && /^[a-z0-9.-]+$/i.test(backup)) bases.push(backup);
