@@ -1,10 +1,8 @@
 {
-  "juzong.source": {
-    "endpoints": [
-      { "id": "main", "label": "主站", "url": "https://juzong01.me" },
-      { "id": "bak1", "label": "备用", "url": "https://juzong02.me" }
-    ]
-  },
+  "juzong.source": [
+    { "id": "main", "label": "主站", "url": "https://juzong01.me" },
+    { "id": "bak1", "label": "备用", "url": "https://juzong02.me" }
+  ],
   "baoliao.source": [
     { "id": "main", "label": "线路一", "url": "https://borrow.dmewywfwr.cc" },
     { "id": "bak1", "label": "线路二", "url": "https://agree.dmewywfwr.cc" },
