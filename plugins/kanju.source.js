@@ -20,12 +20,16 @@
  * 边界：站点是免费试看模式。剧集前几集免登录可直接播，后面的集数以及大部分电影会返回
  * 401 playback_user_session_required（该内容需要登录后播放）。登录走 auth 能力：
  * POST /v1/users/password/login {account, password}，会话是 cookie（ai_movie_session，一年期），
- * 由宿主的插件 Cookie 罐持久保存，所以进程重启后仍保持登录；未登录时如实报 CONTENT_LOCKED。
+ * 由宿主的插件 Cookie 罐持久保存，所以进程重启后仍保持登录；会话缺失时抛 AUTH_REQUIRED
+ * 引导登录，内容本身不可用（第三方线路一律 invalid_public_playback_id）才报 CONTENT_LOCKED。
+ *
+ * 稳定性：上游是多实例，且经常 503、偶尔返回 200 但列表为空（连 pagination.total 都没有），
+ * 所以列表/分集都做了「空结果退避重试」，5xx 先在同域名重试、再换镜像域名。
  */
 export const meta = {
   id: 'kanju.source',
   name: '看剧AI',
-  version: '1.0.0',
+  version: '1.1.0',
   protocol: 1,
   kind: 'source',
   description: '看剧AI（kanju.ai）：首页分区、分类筛选、搜索、详情、剧集列表与在线播放；支持账号密码登录。',
@@ -44,7 +48,7 @@ const CLIENT_HEADERS = {
   'x-ai-movie-client-name': 'dianyingtiantang-frontend',
   'x-ai-movie-client-version': '1.0.0',
   'x-ai-movie-protocol-version': '2026-07-05.library-v2.playback-v1',
-  'x-ai-movie-build-version': 'dianyingtiantang-v2026.12.08.3-browser-site-host-7d61558eb23a-web',
+  'x-ai-movie-build-version': 'dianyingtiantang-v2026.12.13.1-five-site-5d02107abf08-web',
 };
 
 const KIND_LABEL = {
@@ -87,6 +91,8 @@ function hostOf(origin) {
 export default hg => {
   // 当前使用的站点源：优先取宿主为 endpoints 选定的线路，否则用主域名。
   let origin = originOf(hg.endpoint && hg.endpoint.current && hg.endpoint.current.url) || DEFAULT_ORIGIN;
+  // 本次会话里确认拿不到地址的第三方线路，避免每次都白试一遍
+  const unusableProviders = new Set();
 
   function signedHeaders(method, pathWithQuery) {
     const timestamp = String(Date.now());
@@ -115,35 +121,43 @@ export default hg => {
     let lastError = null;
 
     for (const base of order) {
-      let res;
-      try {
-        res = await hg.http.fetch({
-          url: base + target,
-          method,
-          headers: signedHeaders(method, target),
-          ...(body ? { body: { json: body } } : {}),
-          responseType: 'text',
-          timeoutMs: 20000,
-          credentials: 'include',
-          retry: method === 'GET' ? 2 : 0,
-          signal: ctx && ctx.signal,
-          ...(ttlSec ? { cache: { ttlSec, staleIfErrorSec: 3600 } } : {}),
-        });
-      } catch (error) {
-        if (error && error.code === 'CANCELLED') throw error;
-        lastError = error;
-        continue;
-      }
+      // 上游 503 很常见，同一个域名先退避重试一次，再考虑换域名
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        let res;
+        try {
+          res = await hg.http.fetch({
+            url: base + target,
+            method,
+            headers: signedHeaders(method, target),
+            ...(body ? { body: { json: body } } : {}),
+            responseType: 'text',
+            timeoutMs: 20000,
+            credentials: 'include',
+            retry: method === 'GET' ? 2 : 0,
+            signal: ctx && ctx.signal,
+            ...(ttlSec ? { cache: { ttlSec, staleIfErrorSec: 3600 } } : {}),
+          });
+        } catch (error) {
+          if (error && error.code === 'CANCELLED') throw error;
+          lastError = error;
+          break;
+        }
 
-      const landed = originOf(res.url);
-      if (landed) origin = landed;
-      else origin = base;
+        // 只有真的被重定向到别的域名才换源。备用域名兜底成功不算——Cookie 按域名隔离，
+        // 换了域名登录态就丢，会表现为「明明登录了还一直 401」。
+        const landed = originOf(res.url);
+        if (landed && landed !== base) origin = landed;
 
-      if (res.status >= 500) {
-        lastError = new hg.PluginError('UPSTREAM_ERROR', `看剧AI 返回 ${res.status}`);
-        continue;
+        if (res.status >= 500) {
+          lastError = new hg.PluginError('UPSTREAM_ERROR', `看剧AI 返回 ${res.status}`);
+          if (attempt === 0) {
+            await wait(300);
+            continue;
+          }
+          break;
+        }
+        return { status: res.status, ok: res.ok, data: res.data };
       }
-      return { status: res.status, ok: res.ok, data: res.data };
     }
 
     if (lastError instanceof hg.PluginError) throw lastError;
@@ -162,8 +176,32 @@ export default hg => {
     }
   }
 
+  function wait(ms) {
+    return new Promise(resolve => {
+      if (typeof setTimeout === 'function') setTimeout(resolve, ms);
+      else resolve();
+    });
+  }
+
   /**
-   * POST /v1/playback/resolve-line、登录、登出用：同一套签名，方法为 POST、body 为 JSON。
+   * 上游是多实例，个别实例会返回 200 但内容为空、连 pagination.total 都没有（不是真空结果，
+   * 空结果会带 total: 0）。这种就是没取到数据，退避重试几次；分类页重试后仍为空按可重试错误报，
+   * 免得用户看到空列表以为「这站没资源」。
+   */
+  async function getStableJSON(path, params, ctx, ttlSec, isEmpty, attempts = 3) {
+    let data = await getJSON(path, params, ctx, ttlSec);
+    for (let round = 1; round < attempts && isEmpty(data); round += 1) {
+      await wait(120 * round);
+      data = await getJSON(path, params, ctx, 0);
+    }
+    return data;
+  }
+
+  const emptyBrowse = data => !(data.cards || []).length && !(data.pagination || {}).total;
+  const emptyEpisodes = data => !(data.episodes || []).length && !(data.episode_pagination || {}).total_count;
+
+  /**
+   * POST 接口（播放线路、登录、登出）用：同一套签名，方法为 POST、body 为 JSON。
    * 返回 { status, ok, data }，由调用方决定哪些状态算“这条线路不行”。
    */
   async function postJSON(path, params, body, ctx) {
@@ -295,12 +333,22 @@ export default hg => {
     };
   }
 
-  /** 线路排序：免等级的排前面，其次按上游给的优先级/权重。 */
+  function isOfficial(line) {
+    return norm(line.provider_id).toLowerCase().startsWith('official') || lineLabel(line).includes('官方');
+  }
+
+  /**
+   * 线路排序：能用的排前面。实测官方线路稳定可播，第三方（西瓜/红牛/极速…）对没有网页会话的
+   * 客户端会返回 invalid_public_playback_id，因此先按「免等级 + 官方」排序，再按上游权重。
+   */
   function orderLines(lines) {
+    const score = line => {
+      const level = Number(line.minimum_user_level) || 0;
+      return (level === 0 ? 2 : 0) + (isOfficial(line) ? 1 : 0);
+    };
     return [...lines].sort((a, b) => {
-      const levelA = Number(a.minimum_user_level) || 0;
-      const levelB = Number(b.minimum_user_level) || 0;
-      if (levelA !== levelB) return levelA - levelB;
+      const diff = score(b) - score(a);
+      if (diff) return diff;
       const weightA = Number(a.preference_weight);
       const weightB = Number(b.preference_weight);
       if (Number.isFinite(weightA) && Number.isFinite(weightB) && weightA !== weightB) return weightB - weightA;
@@ -435,11 +483,13 @@ export default hg => {
 
     home: {
       async getSections(params, ctx) {
-        const data = await getJSON(
+        const data = await getStableJSON(
           '/v1/feed/home',
           { scope: 'public', mode: 'preview', sections: 10, cards: 20 },
           ctx,
           300,
+          value => !(value.sections || []).length,
+          2,
         );
         const sections = [];
         for (const section of data.sections || []) {
@@ -506,7 +556,10 @@ export default hg => {
           if (value) request[key] = value;
         }
         if (params.sort) request.sort = params.sort;
-        const data = await getJSON('/v1/browse/catalog', request, ctx, 300);
+        const data = await getStableJSON('/v1/browse/catalog', request, ctx, 300, emptyBrowse);
+        if (!(data.cards || []).length && !(data.pagination || {}).total) {
+          throw new hg.PluginError('UPSTREAM_ERROR', '看剧AI 暂时没返回片单，请重试');
+        }
         return pageOf(data, params.cursor);
       },
     },
@@ -517,11 +570,12 @@ export default hg => {
         if (!keyword) return { items: [], next: null };
         const limit = Math.min(Math.max(Number(params.limit) || 24, 2), 50);
         const page = Number(params.cursor) > 0 ? Number(params.cursor) : 1;
-        const data = await getJSON(
+        const data = await getStableJSON(
           '/v1/browse/catalog',
           { q: keyword, page, limit, offset: (page - 1) * limit },
           ctx,
           120,
+          emptyBrowse,
         );
         return pageOf(data, params.cursor);
       },
@@ -543,11 +597,12 @@ export default hg => {
         const id = norm(params.id);
         if (!id) throw new hg.PluginError('INVALID_ARGUMENT', '缺少影片 id');
         const detail = await getJSON(`/v1/catalog/${encodeURIComponent(id)}/detail`, {}, ctx, 900);
-        const episodesData = await getJSON(
+        const episodesData = await getStableJSON(
           `/v1/catalog/${encodeURIComponent(id)}/episodes`,
           { limit: 50, offset: 0, fallback: 'default' },
           ctx,
           600,
+          emptyEpisodes,
         );
         const episodes = (episodesData.episodes || []).map((ep, index) => toEpisode(ep, index + 1));
         const pag = episodesData.episode_pagination || {};
@@ -588,11 +643,12 @@ export default hg => {
       async listEpisodes(params, ctx) {
         const limit = Math.min(Math.max(Number(params.limit) || 50, 2), 100);
         const page = Number(params.cursor) > 0 ? Number(params.cursor) : 1;
-        const data = await getJSON(
+        const data = await getStableJSON(
           `/v1/catalog/${encodeURIComponent(norm(params.mediaId))}/episodes`,
           { limit, offset: (page - 1) * limit, fallback: 'default' },
           ctx,
           600,
+          emptyEpisodes,
         );
         const pag = data.episode_pagination || {};
         return {
@@ -611,13 +667,21 @@ export default hg => {
         const lines = (resolved.line_options || []).filter(line => lineId(line) && ticketOf(line));
         if (!lines.length) throw new hg.PluginError('CONTENT_LOCKED', '看剧AI 没有给出可用的播放线路');
 
+        // 已经确认拿不到地址的第三方线路先跳过，但别把候选清空
+        const usable = lines.filter(line => !unusableProviders.has(lineId(line)));
+        const pool = usable.length ? usable : lines;
+
         const wanted = norm(params.serverId);
-        const candidates = (wanted ? lines.filter(line => lineId(line) === wanted) : orderLines(lines)).slice(0, wanted ? 1 : 12);
+        const candidates = (wanted ? pool.filter(line => lineId(line) === wanted) : orderLines(pool)).slice(
+          0,
+          wanted ? 1 : 6,
+        );
         if (!candidates.length) {
           throw new hg.PluginError('INVALID_ARGUMENT', `看剧AI 没有这条线路：${wanted}`);
         }
 
         let lastError = '';
+        let needAuth = false;
         let fallback = null;
         for (const line of candidates) {
           let result;
@@ -629,12 +693,20 @@ export default hg => {
             continue;
           }
           const body = result.data || {};
+          const code = norm(body.code);
           const target = body.line;
           if (result.status >= 500) {
             throw new hg.PluginError('UPSTREAM_ERROR', `看剧AI 播放接口返回 ${result.status}`);
           }
+          if (result.status === 401 || code === 'playback_user_session_required') {
+            needAuth = true;
+          }
+          if (code === 'invalid_public_playback_id') {
+            // 这类线路需要站点自己的网页会话，插件客户端永远拿不到，记住别再试
+            unusableProviders.add(lineId(line));
+          }
           if (!target || !norm(target.url) || ticketOf(target)) {
-            lastError = norm(body.message) || norm(body.code) || `线路 ${lineLabel(line)} 不可用`;
+            lastError = norm(body.message) || code || `线路 ${lineLabel(line)} 不可用`;
             continue;
           }
 
@@ -648,6 +720,9 @@ export default hg => {
         }
 
         if (fallback) return playbackInfoOf(fallback, null, lines);
+        if (needAuth) {
+          throw new hg.PluginError('AUTH_REQUIRED', '这一集需要登录观看，请在插件页登录看剧AI 后重试');
+        }
         throw new hg.PluginError('CONTENT_LOCKED', `看剧AI 的所有线路都不可用${lastError ? `（${lastError}）` : ''}`);
       },
 
