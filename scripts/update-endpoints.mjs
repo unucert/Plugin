@@ -15,11 +15,27 @@ const SOURCES = [
 ];
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
-// 页面里的线路一/二/三名是前端现场抽的：words.random() + '.dmewywfwr.cc'，
-// words 是页面自带的英文词表，random() 用 Math.random()，所以每次刷新都会换成别的词。
-// 该基域名是泛解析（adviser/angle/cash 与任意子域返回完全相同的页面），
-// 因此这里固定用实测到的三个词，只让基域名跟随发布页动态变化。
-const LINE_WORDS = ['adviser', 'angle', 'cash'];
+// 页面里的线路一/二/三 = words.random() + '.dmewywfwr.cc'，words 是页面自带的英文词表，
+// random() 用的是 Math.random()，所以每次刷新页面显示的词都不一样（实测连续三次：
+// adviser/angle/cash → billion/all/asset → african/carry/barely），HTML 里没有固定值可抓。
+// 该基域名又是泛解析（任意子域返回完全相同的页面），所以只要「词来自页面词表」即等价于页面显示值。
+// 这里从页面词表取 3 个词、用基域名做种子，保证同一基域名下每次结果稳定（避免每 6 小时空提交）。
+function pickLineWords(html, base, count = 3) {
+  const list = html.match(/words\s*=\s*'([^']+)'\s*\.split\(','\)/);
+  if (!list) return [];
+  const words = list[1].split(',').map(w => w.trim()).filter(w => /^[a-z]{4,12}$/.test(w));
+  if (words.length < count) return [];
+  let seed = 0;
+  for (const ch of base) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const picked = [];
+  let idx = seed % words.length;
+  while (picked.length < count) {
+    const word = words[idx % words.length];
+    if (!picked.includes(word)) picked.push(word);
+    idx += 977;
+  }
+  return picked;
+}
 
 async function fetchText(url) {
   const res = await fetch(url, {
@@ -59,7 +75,9 @@ async function resolvePublisher(publisher) {
   const primary = (html.match(/lineAry\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
   if (primary && /^[a-z0-9.-]+$/i.test(primary)) {
     bases.push(primary);
-    for (const word of LINE_WORDS) lines.push(`https://${word}.${primary}`);
+    const words = pickLineWords(html, primary);
+    if (words.length) for (const word of words) lines.push(`https://${word}.${primary}`);
+    else lines.push(`https://line1.${primary}`, `https://line2.${primary}`, `https://line3.${primary}`);
   }
   const backup = (html.match(/backupLine\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
   if (backup && /^[a-z0-9.-]+$/i.test(backup)) bases.push(backup);
@@ -163,13 +181,25 @@ async function main() {
     add(`bak${i}`, labels[i] || `备用${i}`, uniqueLines[i]);
   }
   add(`bak${endpoints.length}`, '官网', 'https://www.51baoliao01.com');
-  for (const endpoint of existingFallback) add(endpoint.id, endpoint.label || endpoint.id, endpoint.url);
+  // 同一基域名下的线路名是页面随机词，旧词直接丢弃，避免每轮累积；其它历史端点仍保留做兜底。
+  const staleBase = url => resolvedBases.some(base => hostOf(url).endsWith(`.${base}`));
+  for (const endpoint of existingFallback) {
+    if (staleBase(endpoint.url) && !endpoints.some(e => e.url === endpoint.url)) continue;
+    add(endpoint.id, endpoint.label || endpoint.id, endpoint.url);
+  }
 
   const allHosts = [...publishers, ...endpoints.map(e => e.url), ...resolvedBases].map(hostOf).filter(Boolean);
+  // 旧线路词（如 adviser.dmewywfwr.cc）随基域名一起过期，清掉；www.* 等固定入口保留。
+  const retiredWordHost = h =>
+    !allHosts.includes(h) && resolvedBases.some(base => {
+      if (!h.endsWith(`.${base}`)) return false;
+      const label = h.slice(0, -(base.length + 1));
+      return !label.includes('.') && label !== 'www';
+    });
   const currentKnownHosts = strings(plugin, /const KNOWN_HOSTS = \[([\s\S]*?)\];/);
-  const knownHosts = [...new Set([...currentKnownHosts, ...allHosts])];
+  const knownHosts = [...new Set([...currentKnownHosts, ...allHosts])].filter(h => !retiredWordHost(h));
   const currentLinkDomains = strings(plugin, /linkDomains: \[([\s\S]*?)\],/);
-  const linkDomains = [...new Set([...currentLinkDomains, ...allHosts])];
+  const linkDomains = [...new Set([...currentLinkDomains, ...allHosts])].filter(h => !retiredWordHost(h));
 
   plugin = replaceBlock(
     plugin,
@@ -181,14 +211,14 @@ async function main() {
     /const FALLBACK_ENDPOINTS = \[[\s\S]*?\];/,
     `const FALLBACK_ENDPOINTS = ${fallbackBlock(endpoints)};`,
   );
-  if (knownHosts.length !== currentKnownHosts.length) {
+  if (knownHosts.join(',') !== currentKnownHosts.join(',')) {
     plugin = replaceBlock(
       plugin,
       /const KNOWN_HOSTS = \[[\s\S]*?\];/,
       `const KNOWN_HOSTS = [\n${hostLines(knownHosts, '  ')}\n];`,
     );
   }
-  if (linkDomains.length !== currentLinkDomains.length) {
+  if (linkDomains.join(',') !== currentLinkDomains.join(',')) {
     plugin = replaceBlock(
       plugin,
       /linkDomains: \[[\s\S]*?\],/,
