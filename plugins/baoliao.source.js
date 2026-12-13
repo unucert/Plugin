@@ -17,8 +17,7 @@ export const meta = {
 const PUBLISHERS = ['https://51blk17.com', 'https://51blk16.com', 'https://51blk15.com'];
 
 // domains.json 的 CDN 地址：插件运行时拉取最新端点，文件里的 FALLBACK_ENDPOINTS 只做客端兜底。
-// 不要带 @main：CDN 会把分支别名缓存在旧提交上，去掉后按 HEAD 解析，拿到的才是最新提交。
-const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin/domains.json';
+const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin@main/domains.json';
 
 const FALLBACK_ENDPOINTS = [
   { id: 'main', label: '线路一', url: 'https://borrow.dmewywfwr.cc' },
