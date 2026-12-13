@@ -1,5 +1,5 @@
 {
-  "name": "HGhub 插件集",
+  "name": "自用 HGhub插件集",
   "description": "HPP 文件源合集。相对路径以本列表 URL 为基准。",
   "plugins": [
     {
@@ -8,6 +8,13 @@
       "version": "1.0.0",
       "description": "51爆料：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析，分类与封面从首页动态读取",
       "url": "./plugins/baoliao.source.js"
+    },
+    {
+      "id": "kanju.source",
+      "name": "看剧AI",
+      "version": "1.0.0",
+      "description": "看剧AI（kanju.ai / kanju58.com）：首页分区、分类筛选、搜索、详情、剧集列表与在线播放；支持账号密码登录，域名可自动切换",
+      "url": "./plugins/kanju.source.js"
     }
   ]
 }
