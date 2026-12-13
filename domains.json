@@ -6,6 +6,14 @@
     ]
   },
   "baoliao.source": {
+    "source": "https://www.51baoliao01.com/hjdl.html",
+    "domains": [
+      "www.ymfnrqflg.cc",
+      "dmewywfwr.cc",
+      "ykaxfultj.cc",
+      "d36tmvlqa1tkhg.cloudfront.net",
+      "wyblw.com"
+    ],
     "endpoints": [
       { "id": "main", "label": "线路一", "url": "https://bottle.dmewywfwr.cc" },
       { "id": "bak1", "label": "线路二", "url": "https://assert.dmewywfwr.cc" },

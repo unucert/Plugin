@@ -8,11 +8,9 @@ const PLUGIN_FILE = path.join(ROOT, 'plugins', 'baoliao.source.js');
 const DOMAINS_FILE = path.join(ROOT, 'domains.json');
 const PLUGIN_ID = 'baoliao.source';
 
-// 官网优先；当前网络下官网可能 TLS 握手失败，用同路径的 cloudfront 镜像兜底。
-const SOURCES = [
-  'https://www.51baoliao01.com/hjdl.html',
-  'https://d36tmvlqa1tkhg.cloudfront.net/hjdl.html',
-];
+// 永久域名地址发布页。这里只认这一个来源，不再用镜像兜底；取不到就让任务显式失败，
+// 避免把过期镜像的内容写进配置。
+const SOURCES = ['https://www.51baoliao01.com/hjdl.html'];
 const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
 // 页面里的线路一/二/三 = words.random() + '.dmewywfwr.cc'，words 是页面自带的英文词表，
@@ -62,36 +60,50 @@ function parsePublishers(html) {
   return unique;
 }
 
+// 跟随主地址跳到中转页（页面里的 <a> 会自动 click），解出 Base64 后取页面内的域名。
 async function resolvePublisher(publisher) {
   const landing = await fetchText(publisher);
   const jump = (landing.match(/href=["'](https?:\/\/[^"']+)["']/i) || [])[1];
-  if (!jump) return { lines: [], bases: [] };
+  if (!jump) return { lines: [], bases: [], domains: [] };
   let html = await fetchText(jump);
   const b64 = html.match(/Base64\.decode\(['"]([^'"]+)['"]\)/);
   if (b64) html = Buffer.from(b64[1], 'base64').toString('utf8');
 
   const lines = [];
   const bases = [];
+  const domains = [];
+  const keep = host => {
+    const h = hostOf(host.startsWith('http') ? host : `https://${host}`);
+    if (h && /\./.test(h) && !domains.includes(h)) domains.push(h);
+  };
+  keep(jump);
+
   const primary = (html.match(/lineAry\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
   if (primary && /^[a-z0-9.-]+$/i.test(primary)) {
     bases.push(primary);
+    keep(primary);
     const words = pickLineWords(html, primary);
     if (words.length) for (const word of words) lines.push(`https://${word}.${primary}`);
     else lines.push(`https://line1.${primary}`, `https://line2.${primary}`, `https://line3.${primary}`);
   }
   const backup = (html.match(/backupLine\s*=\s*[\s\S]{0,300}?['"]\.([a-z0-9.-]+)['"]/i) || [])[1];
-  if (backup && /^[a-z0-9.-]+$/i.test(backup)) bases.push(backup);
+  if (backup && /^[a-z0-9.-]+$/i.test(backup)) {
+    bases.push(backup);
+    keep(backup);
+  }
   const target = (html.match(/line4Target\s*=\s*["']([^"']+)["']/i) || [])[1];
   if (target && /^[a-z0-9.-]+$/i.test(target)) {
     bases.push(target);
+    keep(target);
     lines.push(`https://${target}`);
   }
-  if (lines.length) return { lines, bases };
-
   const canonical = (html.match(/rel=["']canonical["']\s+href=["'](https?:\/\/[^"']+)["']/i) || [])[1];
+  if (canonical) keep(canonical);
+
+  if (lines.length) return { lines, bases, domains };
   return canonical
-    ? { lines: [canonical.replace(/\/$/, '')], bases: [hostOf(canonical)] }
-    : { lines: [], bases: [] };
+    ? { lines: [canonical.replace(/\/$/, '')], bases: [hostOf(canonical)], domains }
+    : { lines: [], bases: [], domains };
 }
 
 function strings(source, re) {
@@ -117,10 +129,14 @@ function fallbackBlock(endpoints) {
     .join('\n') + '\n]';
 }
 
-function domainsBlock(endpoints) {
-  return `  "${PLUGIN_ID}": {\n    "endpoints": [\n${endpoints
-    .map(e => `      { "id": "${e.id}", "label": "${e.label}", "url": "${e.url}" }`)
-    .join(',\n')}\n    ]\n  }`;
+function domainsBlock(endpoints, domains, sourceUrl) {
+  const domainLines = domains.map(d => `      "${d}"`).join(',\n');
+  return `  "${PLUGIN_ID}": {\n`
+    + `    "source": "${sourceUrl}",\n`
+    + `    "domains": [\n${domainLines}\n    ],\n`
+    + `    "endpoints": [\n${endpoints
+      .map(e => `      { "id": "${e.id}", "label": "${e.label}", "url": "${e.url}" }`)
+      .join(',\n')}\n    ]\n  }`;
 }
 
 function replaceBlock(source, re, replacement) {
@@ -153,16 +169,27 @@ async function main() {
 
   const resolvedLines = [];
   const resolvedBases = [];
+  const pageDomains = [];
+  let resolvedBy = '';
+  // 只跟随「当前最新主地址」跳转一次；主地址不可用时才依次试备用地址。
   for (const publisher of publishers) {
     try {
-      const { lines, bases } = await resolvePublisher(publisher);
+      const { lines, bases, domains: found } = await resolvePublisher(publisher);
+      if (!lines.length) {
+        console.warn(`[warn] 未能解析 ${publisher}`);
+        continue;
+      }
       resolvedLines.push(...lines);
       resolvedBases.push(...bases);
-      if (!lines.length) console.warn(`[warn] 未能解析 ${publisher}`);
+      for (const d of found) if (!pageDomains.includes(d)) pageDomains.push(d);
+      resolvedBy = publisher;
+      break;
     } catch (error) {
       console.warn(`[warn] 解析 ${publisher} 失败: ${error.message}`);
     }
   }
+  if (!resolvedLines.length) throw new Error('未能从跳转后的页面解析出线路域名');
+  if (!pageDomains.length) pageDomains.push(...resolvedBases);
   const uniqueLines = [...new Set(resolvedLines)];
   const labels = ['线路一', '线路二', '线路三', '线路四', '线路五', '线路六'];
 
@@ -232,10 +259,10 @@ async function main() {
   if (start >= 0) {
     const end = domainText.indexOf('\n  }', start);
     if (end < 0) throw new Error(`domains.json 中 ${PLUGIN_ID} 代码块不完整`);
-    domainText = domainText.slice(0, start) + domainsBlock(endpoints) + domainText.slice(end + 4);
+    domainText = domainText.slice(0, start) + domainsBlock(endpoints, pageDomains, sourceUrl) + domainText.slice(end + 4);
   } else {
     const close = domainText.lastIndexOf('}');
-    domainText = domainText.slice(0, close).replace(/\s*$/, '') + ',\n' + domainsBlock(endpoints) + '\n}\n';
+    domainText = domainText.slice(0, close).replace(/\s*$/, '') + ',\n' + domainsBlock(endpoints, pageDomains, sourceUrl) + '\n}\n';
   }
   if (domainEol === '\r\n') domainText = domainText.replace(/\n/g, '\r\n');
   if (!domainTrailingNewline) domainText = domainText.replace(/\r\n$/, '').replace(/\n$/, '');
@@ -246,6 +273,8 @@ async function main() {
 
   console.log(`source: ${sourceUrl}`);
   console.log(`publishers: ${publishers.join(', ')}`);
+  console.log(`resolved via: ${resolvedBy}`);
+  console.log(`page domains: ${pageDomains.join(', ')}`);
   console.log(`endpoints: ${endpoints.map(e => e.url).join(', ')}`);
 }
 
