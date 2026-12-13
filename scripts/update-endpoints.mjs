@@ -221,18 +221,17 @@ async function main() {
     url,
   }));
 
-  const allHosts = [...publishers, ...endpoints.map(e => e.url), ...resolvedBases].map(hostOf).filter(Boolean);
-  // 旧线路词（如 adviser.dmewywfwr.cc）随基域名一起过期，清掉；www.* 等固定入口保留。
-  const retiredWordHost = h =>
-    !allHosts.includes(h) && resolvedBases.some(base => {
-      if (!h.endsWith(`.${base}`)) return false;
-      const label = h.slice(0, -(base.length + 1));
-      return !label.includes('.') && label !== 'www';
-    });
+  // linkDomains / KNOWN_HOSTS 只服务「粘贴链接交给本插件」这条路由，所以只列真正承载内容的线路主机；
+  // 发布页(51blk*)、中转页(ymfnrqflg.cc)、地址页(51baoliao01.com) 都没有 /archives/ 内容，不列。
+  // 再补上线路基域：用户复制的链接常带未收录的随机词子域，靠后缀匹配兜住。
+  const contentHosts = [...new Set([
+    ...endpoints.map(e => hostOf(e.url)).filter(Boolean),
+    ...(primaryBase ? [primaryBase] : []),
+  ])];
   const currentKnownHosts = strings(plugin, /const KNOWN_HOSTS = \[([\s\S]*?)\];/);
-  const knownHosts = [...new Set([...currentKnownHosts, ...allHosts])].filter(h => !retiredWordHost(h));
+  const knownHosts = contentHosts;
   const currentLinkDomains = strings(plugin, /linkDomains: \[([\s\S]*?)\],/);
-  const linkDomains = [...new Set([...currentLinkDomains, ...allHosts])].filter(h => !retiredWordHost(h));
+  const linkDomains = contentHosts;
 
   plugin = replaceBlock(
     plugin,

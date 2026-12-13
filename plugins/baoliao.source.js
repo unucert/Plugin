@@ -7,11 +7,8 @@ export const meta = {
   description: '51爆料单文件数据源：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析。',
   mature: true,
   linkDomains: [
-    '51blk17.com', '51blk16.com', '51blk15.com',
-    '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
-    'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-    'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'borrow.dmewywfwr.cc',
-    'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
+    'borrow.dmewywfwr.cc', 'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
+    'd36tmvlqa1tkhg.cloudfront.net', 'dmewywfwr.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -30,11 +27,8 @@ const FALLBACK_ENDPOINTS = [
 ];
 
 const KNOWN_HOSTS = [
-  '51blk17.com', '51blk16.com', '51blk15.com',
-  '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
-  'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-  'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'borrow.dmewywfwr.cc',
-  'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
+  'borrow.dmewywfwr.cc', 'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
+  'd36tmvlqa1tkhg.cloudfront.net', 'dmewywfwr.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
