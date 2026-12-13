@@ -129,14 +129,17 @@ function fallbackBlock(endpoints) {
     .join('\n') + '\n]';
 }
 
-function domainsBlock(endpoints, domains, sourceUrl) {
-  const domainLines = domains.map(d => `      "${d}"`).join(',\n');
-  return `  "${PLUGIN_ID}": {\n`
-    + `    "source": "${sourceUrl}",\n`
-    + `    "domains": [\n${domainLines}\n    ],\n`
-    + `    "endpoints": [\n${endpoints
-      .map(e => `      { "id": "${e.id}", "label": "${e.label}", "url": "${e.url}" }`)
-      .join(',\n')}\n    ]\n  }`;
+// 这个文件保持「一条线路一行」的紧凑写法，方便直接看和手改。
+function formatDomains(domains) {
+  const one = e => `{ "id": "${e.id}", "label": "${e.label}", "url": "${e.url}" }`;
+  const entries = Object.entries(domains).map(([key, value]) => {
+    if (Array.isArray(value)) {
+      return `  "${key}": [\n${value.map(e => `    ${one(e)}`).join(',\n')}\n  ]`;
+    }
+    const list = (value && value.endpoints) || [];
+    return `  "${key}": {\n    "endpoints": [\n${list.map(e => `      ${one(e)}`).join(',\n')}\n    ]\n  }`;
+  });
+  return `{\n${entries.join(',\n')}\n}\n`;
 }
 
 function replaceBlock(source, re, replacement) {
@@ -161,8 +164,8 @@ async function main() {
   let plugin = await fs.readFile(PLUGIN_FILE, 'utf8');
   const pluginEol = plugin.includes('\r\n') ? '\r\n' : '\n';
   const domainTextRaw = await fs.readFile(DOMAINS_FILE, 'utf8');
-  const domainEol = domainTextRaw.includes('\r\n') ? '\r\n' : '\n';
-  const domains = JSON.parse(domainTextRaw);
+  // 容错：手改后可能带尾逗号。
+  const domains = JSON.parse(domainTextRaw.replace(/,(\s*[}\]])/g, '$1'));
 
   const existingPublishers = strings(plugin, /const PUBLISHERS = \[([\s\S]*?)\];/);
   const publishers = [...new Set([...parsePublishers(html), ...existingPublishers])].slice(0, 3);
@@ -190,30 +193,33 @@ async function main() {
   }
   if (!resolvedLines.length) throw new Error('未能从跳转后的页面解析出线路域名');
   if (!pageDomains.length) pageDomains.push(...resolvedBases);
-  const uniqueLines = [...new Set(resolvedLines)];
-  const labels = ['线路一', '线路二', '线路三', '线路四', '线路五', '线路六'];
 
-  const existingFallback = domains[PLUGIN_ID]?.endpoints || [];
-  const endpoints = [];
-  const add = (id, label, url) => {
-    if (!url || endpoints.some(e => e.url === url)) return;
-    const old = existingFallback.find(e => e.url === url);
-    let nextId = id || old?.id || (endpoints.length ? `bak${endpoints.length}` : 'main');
-    let suffix = 1;
-    while (endpoints.some(e => e.id === nextId)) nextId = `bak${endpoints.length + suffix++}`;
-    endpoints.push({ id: nextId, label: label || old?.label || old?.id, url });
+  const existingFallback = Array.isArray(domains[PLUGIN_ID])
+    ? domains[PLUGIN_ID]
+    : domains[PLUGIN_ID]?.endpoints || [];
+
+  // 页面线路名是每次刷新随机抽的词，但同一基域任意子域等价：配置里已有该基域下的词就原样沿用，
+  // 只有基域变了或配置里还没有时才从页面词表现抽，避免每轮都换名。
+  const primaryBase = resolvedBases[0] || '';
+  const wordHostUnderBase = host => {
+    if (!primaryBase || !host.endsWith(`.${primaryBase}`)) return false;
+    const label = host.slice(0, -(primaryBase.length + 1));
+    return Boolean(label) && !label.includes('.');
   };
-  add('main', labels[0], uniqueLines[0] || existingFallback[0]?.url || 'https://d36tmvlqa1tkhg.cloudfront.net');
-  for (let i = 1; i < uniqueLines.length; i += 1) {
-    add(`bak${i}`, labels[i] || `备用${i}`, uniqueLines[i]);
+  const existingWords = [...new Set(existingFallback.map(e => hostOf(e.url)).filter(wordHostUnderBase))];
+
+  let uniqueLines = [...new Set(resolvedLines)];
+  if (existingWords.length) {
+    const rest = uniqueLines.filter(url => !wordHostUnderBase(hostOf(url)));
+    uniqueLines = [...existingWords.slice(0, 3).map(host => `https://${host}`), ...rest];
   }
-  add(`bak${endpoints.length}`, '官网', 'https://www.51baoliao01.com');
-  // 同一基域名下的线路名是页面随机词，旧词直接丢弃，避免每轮累积；其它历史端点仍保留做兜底。
-  const staleBase = url => resolvedBases.some(base => hostOf(url).endsWith(`.${base}`));
-  for (const endpoint of existingFallback) {
-    if (staleBase(endpoint.url) && !endpoints.some(e => e.url === endpoint.url)) continue;
-    add(endpoint.id, endpoint.label || endpoint.id, endpoint.url);
-  }
+
+  const labels = ['线路一', '线路二', '线路三', '线路四', '线路五', '线路六'];
+  const endpoints = uniqueLines.slice(0, 6).map((url, index) => ({
+    id: index === 0 ? 'main' : `bak${index}`,
+    label: labels[index] || `线路${index + 1}`,
+    url,
+  }));
 
   const allHosts = [...publishers, ...endpoints.map(e => e.url), ...resolvedBases].map(hostOf).filter(Boolean);
   // 旧线路词（如 adviser.dmewywfwr.cc）随基域名一起过期，清掉；www.* 等固定入口保留。
@@ -253,19 +259,8 @@ async function main() {
     );
   }
 
-  let domainText = domainTextRaw.replace(/\r\n/g, '\n');
-  const domainTrailingNewline = domainText.endsWith('\n');
-  const start = domainText.indexOf(`  "${PLUGIN_ID}": {`);
-  if (start >= 0) {
-    const end = domainText.indexOf('\n  }', start);
-    if (end < 0) throw new Error(`domains.json 中 ${PLUGIN_ID} 代码块不完整`);
-    domainText = domainText.slice(0, start) + domainsBlock(endpoints, pageDomains, sourceUrl) + domainText.slice(end + 4);
-  } else {
-    const close = domainText.lastIndexOf('}');
-    domainText = domainText.slice(0, close).replace(/\s*$/, '') + ',\n' + domainsBlock(endpoints, pageDomains, sourceUrl) + '\n}\n';
-  }
-  if (domainEol === '\r\n') domainText = domainText.replace(/\n/g, '\r\n');
-  if (!domainTrailingNewline) domainText = domainText.replace(/\r\n$/, '').replace(/\n$/, '');
+  domains[PLUGIN_ID] = endpoints;
+  const domainText = formatDomains(domains);
   if (pluginEol === '\r\n') plugin = plugin.replace(/\n/g, '\r\n');
 
   await fs.writeFile(PLUGIN_FILE, plugin);

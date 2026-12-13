@@ -5,21 +5,10 @@
       { "id": "bak1", "label": "备用", "url": "https://juzong02.me" }
     ]
   },
-  "baoliao.source": {
-    "source": "https://www.51baoliao01.com/hjdl.html",
-    "domains": [
-      "www.ymfnrqflg.cc",
-      "dmewywfwr.cc",
-      "ykaxfultj.cc",
-      "d36tmvlqa1tkhg.cloudfront.net",
-      "wyblw.com"
-    ],
-    "endpoints": [
-      { "id": "main", "label": "线路一", "url": "https://bottle.dmewywfwr.cc" },
-      { "id": "bak1", "label": "线路二", "url": "https://assert.dmewywfwr.cc" },
-      { "id": "bak2", "label": "线路三", "url": "https://abroad.dmewywfwr.cc" },
-      { "id": "bak3", "label": "线路四", "url": "https://d36tmvlqa1tkhg.cloudfront.net" },
-      { "id": "bak4", "label": "官网", "url": "https://www.51baoliao01.com" }
-    ]
-  }
+  "baoliao.source": [
+    { "id": "main", "label": "线路一", "url": "https://borrow.dmewywfwr.cc" },
+    { "id": "bak1", "label": "线路二", "url": "https://agree.dmewywfwr.cc" },
+    { "id": "bak2", "label": "线路三", "url": "https://afraid.dmewywfwr.cc" },
+    { "id": "bak3", "label": "线路四", "url": "https://d36tmvlqa1tkhg.cloudfront.net" }
+  ]
 }

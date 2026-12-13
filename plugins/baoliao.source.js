@@ -10,8 +10,8 @@ export const meta = {
     '51blk17.com', '51blk16.com', '51blk15.com',
     '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
     'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-    'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'bottle.dmewywfwr.cc',
-    'assert.dmewywfwr.cc', 'abroad.dmewywfwr.cc',
+    'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'borrow.dmewywfwr.cc',
+    'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -23,19 +23,18 @@ const PUBLISHERS = ['https://51blk17.com', 'https://51blk16.com', 'https://51blk
 const DOMAIN_SEED = '';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://bottle.dmewywfwr.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://assert.dmewywfwr.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://abroad.dmewywfwr.cc' },
+  { id: 'main', label: '线路一', url: 'https://borrow.dmewywfwr.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://agree.dmewywfwr.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://afraid.dmewywfwr.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
-  { id: 'bak4', label: '官网', url: 'https://www.51baoliao01.com' },
 ];
 
 const KNOWN_HOSTS = [
   '51blk17.com', '51blk16.com', '51blk15.com',
   '51baoliao01.com', 'www.51baoliao01.com', '51hlws.com',
   'www.51hlws.com', 'ymfnrqflg.cc', 'www.ymfnrqflg.cc',
-  'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'bottle.dmewywfwr.cc',
-  'assert.dmewywfwr.cc', 'abroad.dmewywfwr.cc',
+  'wyblw.com', 'd36tmvlqa1tkhg.cloudfront.net', 'borrow.dmewywfwr.cc',
+  'agree.dmewywfwr.cc', 'afraid.dmewywfwr.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
@@ -244,7 +243,8 @@ export default hg => {
             });
             if (res.ok) {
               const all = JSON.parse(res.data);
-              const got = (all[meta.id] || {}).endpoints;
+              const node = all[meta.id];
+              const got = Array.isArray(node) ? node : (node && node.endpoints);
               if (Array.isArray(got) && got.length) {
                 const clean = got
                   .filter(e => e && /^https:\/\/[^/]+$/i.test(e.url))
