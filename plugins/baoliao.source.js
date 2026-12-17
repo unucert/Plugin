@@ -7,8 +7,8 @@ export const meta = {
   description: '51爆料单文件数据源：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析。',
   mature: true,
   linkDomains: [
-    'ball.ugortzhc.cc', 'advise.ugortzhc.cc', 'both.ugortzhc.cc',
-    'd36tmvlqa1tkhg.cloudfront.net', 'ugortzhc.cc',
+    'alone.hossxkce.cc', 'buck.hossxkce.cc', 'badly.hossxkce.cc',
+    'd36tmvlqa1tkhg.cloudfront.net', 'hossxkce.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -20,15 +20,15 @@ const PUBLISHERS = ['https://51blk17.com', 'https://51blk16.com', 'https://51blk
 const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin@main/domains.json';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://ball.ugortzhc.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://advise.ugortzhc.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://both.ugortzhc.cc' },
+  { id: 'main', label: '线路一', url: 'https://alone.hossxkce.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://buck.hossxkce.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://badly.hossxkce.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
 ];
 
 const KNOWN_HOSTS = [
-  'ball.ugortzhc.cc', 'advise.ugortzhc.cc', 'both.ugortzhc.cc',
-  'd36tmvlqa1tkhg.cloudfront.net', 'ugortzhc.cc',
+  'alone.hossxkce.cc', 'buck.hossxkce.cc', 'badly.hossxkce.cc',
+  'd36tmvlqa1tkhg.cloudfront.net', 'hossxkce.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
