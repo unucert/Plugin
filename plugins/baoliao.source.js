@@ -7,28 +7,28 @@ export const meta = {
   description: '51爆料单文件数据源：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析。',
   mature: true,
   linkDomains: [
-    'capable.xseshjbt.cc', 'because.xseshjbt.cc', 'airline.xseshjbt.cc',
-    'd36tmvlqa1tkhg.cloudfront.net', 'xseshjbt.cc',
+    'body.nlrratgxm.cc', 'armed.nlrratgxm.cc', 'catch.nlrratgxm.cc',
+    'd36tmvlqa1tkhg.cloudfront.net', 'nlrratgxm.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
 
 // 发布页只负责跳到中转页，中转页里的 Base64 解码后才给出当前线路。
-const PUBLISHERS = ['https://51blk17.com', 'https://51blk16.com', 'https://51blk15.com'];
+const PUBLISHERS = ['https://51blk18.com', 'https://51blk17.com', 'https://51blk16.com'];
 
 // domains.json 的 CDN 地址：插件运行时拉取最新端点，文件里的 FALLBACK_ENDPOINTS 只做客端兜底。
 const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin@main/domains.json';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://capable.xseshjbt.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://because.xseshjbt.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://airline.xseshjbt.cc' },
+  { id: 'main', label: '线路一', url: 'https://body.nlrratgxm.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://armed.nlrratgxm.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://catch.nlrratgxm.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
 ];
 
 const KNOWN_HOSTS = [
-  'capable.xseshjbt.cc', 'because.xseshjbt.cc', 'airline.xseshjbt.cc',
-  'd36tmvlqa1tkhg.cloudfront.net', 'xseshjbt.cc',
+  'body.nlrratgxm.cc', 'armed.nlrratgxm.cc', 'catch.nlrratgxm.cc',
+  'd36tmvlqa1tkhg.cloudfront.net', 'nlrratgxm.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
