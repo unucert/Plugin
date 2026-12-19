@@ -7,8 +7,8 @@ export const meta = {
   description: '51爆料单文件数据源：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析。',
   mature: true,
   linkDomains: [
-    'above.vmvlerrla.cc', 'bind.vmvlerrla.cc', 'anybody.vmvlerrla.cc',
-    'd36tmvlqa1tkhg.cloudfront.net', 'vmvlerrla.cc',
+    'beyond.sofsgcfvf.cc', 'animal.sofsgcfvf.cc', 'cake.sofsgcfvf.cc',
+    'd36tmvlqa1tkhg.cloudfront.net', 'sofsgcfvf.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -20,15 +20,15 @@ const PUBLISHERS = ['https://51blk18.com', 'https://51blk17.com', 'https://51blk
 const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin@main/domains.json';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://above.vmvlerrla.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://bind.vmvlerrla.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://anybody.vmvlerrla.cc' },
+  { id: 'main', label: '线路一', url: 'https://beyond.sofsgcfvf.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://animal.sofsgcfvf.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://cake.sofsgcfvf.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
 ];
 
 const KNOWN_HOSTS = [
-  'above.vmvlerrla.cc', 'bind.vmvlerrla.cc', 'anybody.vmvlerrla.cc',
-  'd36tmvlqa1tkhg.cloudfront.net', 'vmvlerrla.cc',
+  'beyond.sofsgcfvf.cc', 'animal.sofsgcfvf.cc', 'cake.sofsgcfvf.cc',
+  'd36tmvlqa1tkhg.cloudfront.net', 'sofsgcfvf.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
