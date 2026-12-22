@@ -7,8 +7,8 @@ export const meta = {
   description: '51爆料单文件数据源：首页分区、分类分页、搜索、详情与 HLS 直连；线路从地址发布页自动解析。',
   mature: true,
   linkDomains: [
-    'advice.pydhjwtu.cc', 'boss.pydhjwtu.cc', 'asleep.pydhjwtu.cc',
-    'd36tmvlqa1tkhg.cloudfront.net', 'pydhjwtu.cc',
+    'arise.sqfmxznj.cc', 'cast.sqfmxznj.cc', 'bench.sqfmxznj.cc',
+    'd36tmvlqa1tkhg.cloudfront.net', 'sqfmxznj.cc',
   ],
   timeouts: { read: 25, playback: 30 },
 };
@@ -20,15 +20,15 @@ const PUBLISHERS = ['https://51blk18.com', 'https://51blk17.com', 'https://51blk
 const DOMAIN_SEED = 'https://cdn.jsdmirror.com/gh/unucert/Plugin@main/domains.json';
 
 const FALLBACK_ENDPOINTS = [
-  { id: 'main', label: '线路一', url: 'https://advice.pydhjwtu.cc' },
-  { id: 'bak1', label: '线路二', url: 'https://boss.pydhjwtu.cc' },
-  { id: 'bak2', label: '线路三', url: 'https://asleep.pydhjwtu.cc' },
+  { id: 'main', label: '线路一', url: 'https://arise.sqfmxznj.cc' },
+  { id: 'bak1', label: '线路二', url: 'https://cast.sqfmxznj.cc' },
+  { id: 'bak2', label: '线路三', url: 'https://bench.sqfmxznj.cc' },
   { id: 'bak3', label: '线路四', url: 'https://d36tmvlqa1tkhg.cloudfront.net' },
 ];
 
 const KNOWN_HOSTS = [
-  'advice.pydhjwtu.cc', 'boss.pydhjwtu.cc', 'asleep.pydhjwtu.cc',
-  'd36tmvlqa1tkhg.cloudfront.net', 'pydhjwtu.cc',
+  'arise.sqfmxznj.cc', 'cast.sqfmxznj.cc', 'bench.sqfmxznj.cc',
+  'd36tmvlqa1tkhg.cloudfront.net', 'sqfmxznj.cc',
 ];
 
 const norm = s => (typeof s === 'string' ? s : '');
